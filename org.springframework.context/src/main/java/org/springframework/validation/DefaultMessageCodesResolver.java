@@ -67,6 +67,8 @@ import org.springframework.util.StringUtils;
  * <li>6. try "typeMismatch.java.lang.String"
  * <li>7. try "typeMismatch"
  * </ul>
+ * <p>Codes for the whole collection are only generated for field names with
+ * at most 8 <code>[key]</code> segments.
  *
  * <p>In order to group all codes into a specific category within your resource bundles,
  * e.g. "validation.typeMismatch.name" instead of the default "typeMismatch.name",
@@ -81,6 +83,12 @@ public class DefaultMessageCodesResolver implements MessageCodesResolver, Serial
 	 * The separator that this implementation uses when resolving message codes.
 	 */
 	public static final String CODE_SEPARATOR = ".";
+
+	/**
+	 * The maximum number of <code>[key]</code> segments in a field name for which
+	 * {@link #buildFieldList} adds stripped variants.
+	 */
+	private static final int MAX_STRIPPED_KEYS = 8;
 
 
 	private String prefix = "";
@@ -143,9 +151,14 @@ public class DefaultMessageCodesResolver implements MessageCodesResolver, Serial
 	/**
 	 * Add both keyed and non-keyed entries for the supplied <code>field</code>
 	 * to the supplied field list.
+	 * <p>For field names with more than 8 <code>[key]</code> segments, only the
+	 * supplied <code>field</code> itself is added, without any stripped variants.
 	 */
 	protected void buildFieldList(String field, List<String> fieldList) {
 		fieldList.add(field);
+		if (exceedsMaxStrippedKeys(field)) {
+			return;
+		}
 		String plainField = field;
 		int keyIndex = plainField.lastIndexOf('[');
 		while (keyIndex != -1) {
@@ -159,6 +172,24 @@ public class DefaultMessageCodesResolver implements MessageCodesResolver, Serial
 				keyIndex = -1;
 			}
 		}
+	}
+
+	/**
+	 * Determine whether the supplied <code>field</code> contains more than
+	 * {@link #MAX_STRIPPED_KEYS} opening key brackets.
+	 * <p>Each iteration in {@link #buildFieldList} removes exactly one opening
+	 * bracket, so this is an upper bound on the number of stripped variants.
+	 */
+	private static boolean exceedsMaxStrippedKeys(String field) {
+		int keyCount = 0;
+		int keyIndex = field.indexOf('[');
+		while (keyIndex != -1) {
+			if (++keyCount > MAX_STRIPPED_KEYS) {
+				return true;
+			}
+			keyIndex = field.indexOf('[', keyIndex + 1);
+		}
+		return false;
 	}
 
 	/**

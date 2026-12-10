@@ -22,6 +22,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -1608,6 +1610,34 @@ public class DataBinderTests extends TestCase {
 		assertEquals("beanName", disallowedFields[0]);
 	}
 
+	public void testTypeMismatchCodesForFieldWithManyKeys() throws Exception {
+		Node root = new Node();
+		Node current = root;
+		StringBuilder path = new StringBuilder();
+		for (int i = 0; i < 100; i++) {
+			Node child = new Node();
+			current.getChildren().add(child);
+			current = child;
+			path.append("children[0].");
+		}
+		String field = path.append("qty").toString();
+
+		DataBinder binder = new DataBinder(root, "node");
+		MutablePropertyValues pvs = new MutablePropertyValues();
+		pvs.add(field, "invalid");
+		binder.bind(pvs);
+
+		FieldError error = binder.getBindingResult().getFieldError(field);
+		assertNotNull(error);
+		assertEquals("typeMismatch", error.getCode());
+		assertEquals(Arrays.asList(new String[] {
+				"typeMismatch.node." + field,
+				"typeMismatch." + field,
+				"typeMismatch.qty",
+				"typeMismatch.int",
+				"typeMismatch"}), Arrays.asList(error.getCodes()));
+	}
+
 
 	private static class BeanWithIntegerList {
 
@@ -1653,6 +1683,27 @@ public class DataBinderTests extends TestCase {
 
 		public void setNInStock(int nInStock) {
 			this.nInStock = nInStock;
+		}
+	}
+
+
+	@SuppressWarnings("unused")
+	private static class Node {
+
+		private final List<Node> children = new ArrayList<Node>();
+
+		private int qty;
+
+		public List<Node> getChildren() {
+			return children;
+		}
+
+		public int getQty() {
+			return qty;
+		}
+
+		public void setQty(int qty) {
+			this.qty = qty;
 		}
 	}
 
