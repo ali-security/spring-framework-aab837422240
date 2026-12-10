@@ -63,6 +63,9 @@ public class ContextNamespaceHandlerTests {
 			if (value!=null) {
 				System.setProperty("foo", value);
 			}
+			else {
+				System.clearProperty("foo");
+			}
 		}
 	}
 

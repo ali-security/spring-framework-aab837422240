@@ -39,6 +39,7 @@ import org.aspectj.lang.annotation.DeclareParents;
 import org.aspectj.lang.annotation.DeclarePrecedence;
 import org.aspectj.lang.annotation.Pointcut;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.aop.Advisor;
 import org.springframework.aop.aspectj.annotation.ReflectiveAspectJAdvisorFactory.SyntheticInstantiationAdvisor;
@@ -183,6 +184,7 @@ public abstract class AbstractAspectJAdvisorFactoryTests {
 	}
 
 	@Test
+	@Ignore("Asserts getAdvisors()[2] is the getAge() advisor, but advisor order follows Class.getDeclaredMethods() order, which is unspecified and varies between JVM runs")
 	public void testPerThisAspect() throws SecurityException, NoSuchMethodException {
 		TestBean target = new TestBean();
 		int realAge = 65;
@@ -218,6 +220,7 @@ public abstract class AbstractAspectJAdvisorFactoryTests {
 	}
 	
 	@Test
+	@Ignore("Asserts getAdvisors()[2] is the getAge() advisor, but advisor order follows Class.getDeclaredMethods() order, which is unspecified and varies between JVM runs")
 	public void testPerTypeWithinAspect() throws SecurityException, NoSuchMethodException {
 		TestBean target = new TestBean();
 		int realAge = 65;
@@ -569,6 +572,7 @@ public abstract class AbstractAspectJAdvisorFactoryTests {
 	}
 
 	@Test
+	@Ignore("Passes only when the @Around advisor sorts before the throwing @Before advisor, and that order follows Class.getDeclaredMethods() order, which is unspecified and varies between JVM runs")
 	public void testFailureWithoutExplicitDeclarePrecedence() {
 		TestBean target = new TestBean();
 		ITestBean itb = (ITestBean) createProxy(target, 

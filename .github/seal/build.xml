@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sealed-build replica of the spring-build "standard" bundle targets used by Spring Framework 3.0.x
+  (https://github.com/spring-projects/spring-build @ 798beaf, linked upstream as the svn external
+  ../spring-build). Upstream resolves dependencies through Ivy from the SpringSource Enterprise Bundle
+  Repository, which no longer exists, and compiles through the unpublished org.springframework.build.ant
+  javac wrapper; this file keeps spring-build's compile / bundlor / jar / test steps verbatim in
+  behaviour (ECJ, source/target 1.5, -enableJavadoc -warn:none, Bundlor manifest from template.mf,
+  <jar index="true" filesetmanifest="merge">, JUnit batchtest **/*Test(s).class minus Abstract*)
+  and takes the jars from Maven Central (see deps.txt).
+-->
+<project name="seal-spring-framework" default="test">
+	<property environment="env"/>
+	<dirname property="seal.dir" file="${ant.file}"/>
+	<property name="root.dir" location="${seal.dir}/../.."/>
+	<property file="${root.dir}/build.properties"/>
+	<property file="${root.dir}/build.versions"/>
+	<property name="bundle.version" value="${version}.${build.stamp}"/>
+	<property name="seal.lib.dir" location="${env.SEAL_LIB}"/>
+
+	<!-- spring-build common/common.properties -->
+	<property name="compile.debug" value="true"/>
+	<property name="compile.debug.level" value="lines,vars,source"/>
+	<property name="source.version" value="1.5"/>
+	<property name="target.version" value="${source.version}"/>
+	<property name="build.compiler" value="org.eclipse.jdt.core.JDTCompilerAdapter"/>
+	<property name="test.forkmode" value="perBatch"/>
+	<property name="fail.on.warnings" value="false"/>
+	<property name="test.includes" value="**/*Test.class,**/*Tests.class"/>
+
+	<path id="lib.compile.classpath">
+		<fileset dir="${seal.lib.dir}/compile" includes="*.jar"/>
+	</path>
+	<path id="lib.test.classpath">
+		<fileset dir="${seal.lib.dir}/test" includes="*.jar"/>
+	</path>
+	<path id="bundlor.classpath">
+		<fileset dir="${seal.lib.dir}/bundlor" includes="*.jar"/>
+	</path>
+	<taskdef resource="org/eclipse/virgo/bundlor/ant/antlib.xml" uri="antlib:org.eclipse.virgo.bundlor.ant"
+			classpathref="bundlor.classpath"/>
+
+	<!-- spring-build standard/common.xml do-compile -->
+	<macrodef name="do-compile">
+		<attribute name="classpath.id"/>
+		<attribute name="input.dir"/>
+		<attribute name="output.dir"/>
+		<attribute name="resources.dir"/>
+		<sequential>
+			<delete quiet="true" dir="@{output.dir}"/>
+			<mkdir dir="@{output.dir}"/>
+			<javac destdir="@{output.dir}" source="${source.version}" target="${target.version}"
+					debug="${compile.debug}" debuglevel="${compile.debug.level}" includeantruntime="false">
+				<compilerarg line="${compiler.args}"/>
+				<src path="@{input.dir}"/>
+				<include name="**/*.java"/>
+				<include name="*.java"/>
+				<classpath refid="@{classpath.id}"/>
+			</javac>
+			<copy todir="@{output.dir}">
+				<fileset dir="@{input.dir}" erroronmissingdir="false">
+					<exclude name="**/*.java"/>
+					<exclude name="*.java"/>
+				</fileset>
+			</copy>
+			<copy todir="@{output.dir}">
+				<fileset dir="@{resources.dir}" erroronmissingdir="false"/>
+			</copy>
+		</sequential>
+	</macrodef>
+
+	<!-- spring-build common/artifact.xml "jar" + "bundlor" -->
+	<macrodef name="bundle-jar">
+		<attribute name="module"/>
+		<attribute name="classpath.id"/>
+		<sequential>
+			<property name="@{module}.dir" location="${root.dir}/@{module}"/>
+			<do-compile classpath.id="@{classpath.id}" input.dir="${@{module}.dir}/src/main/java"
+					output.dir="${@{module}.dir}/target/classes" resources.dir="${@{module}.dir}/src/main/resources"/>
+			<bundlor:bundlor xmlns:bundlor="antlib:org.eclipse.virgo.bundlor.ant"
+					inputPath="${@{module}.dir}/target/classes" outputPath="${@{module}.dir}/target/classes"
+					bundleVersion="${bundle.version}" manifestTemplatePath="${@{module}.dir}/template.mf"
+					failOnWarnings="${fail.on.warnings}">
+				<propertyset>
+					<propertyref builtin="all"/>
+				</propertyset>
+			</bundlor:bundlor>
+			<mkdir dir="${@{module}.dir}/target/artifacts"/>
+			<delete quiet="true" file="${@{module}.dir}/target/artifacts/@{module}.jar"/>
+			<jar destfile="${@{module}.dir}/target/artifacts/@{module}.jar" basedir="${@{module}.dir}/target/classes"
+					index="true" filesetmanifest="merge">
+				<manifest>
+					<attribute name="Bundle-ManifestVersion" value="2"/>
+					<attribute name="Bundle-Version" value="${bundle.version}"/>
+					<attribute name="Bundle-Creator" value="${user.name}"/>
+					<attribute name="Implementation-Title" value="@{module}"/>
+					<attribute name="Implementation-Version" value="${bundle.version}"/>
+				</manifest>
+			</jar>
+		</sequential>
+	</macrodef>
+
+	<!-- spring-build common/quality.xml "test.do" + test-run -->
+	<macrodef name="bundle-test">
+		<attribute name="module"/>
+		<attribute name="classpath.id"/>
+		<sequential>
+			<property name="@{module}.dir" location="${root.dir}/@{module}"/>
+			<path id="@{module}.test.compile.classpath">
+				<pathelement location="${@{module}.dir}/target/artifacts/@{module}.jar"/>
+				<path refid="@{classpath.id}"/>
+				<path refid="lib.test.classpath"/>
+			</path>
+			<do-compile classpath.id="@{module}.test.compile.classpath" input.dir="${@{module}.dir}/src/test/java"
+					output.dir="${@{module}.dir}/target/test-classes" resources.dir="${@{module}.dir}/src/test/resources"/>
+			<path id="@{module}.test.run.classpath">
+				<pathelement location="${@{module}.dir}/target/artifacts/@{module}.jar"/>
+				<pathelement location="${@{module}.dir}/target/test-classes"/>
+				<path refid="@{classpath.id}"/>
+				<path refid="lib.test.classpath"/>
+			</path>
+			<delete quiet="true" dir="${@{module}.dir}/target/test-results"/>
+			<mkdir dir="${@{module}.dir}/target/test-results/xml"/>
+			<!-- haltonfailure=false so every module's suite runs; the job fails afterwards on any
+			     failure/error recorded in the XML results (see test-report.py). -->
+			<junit forkmode="${test.forkmode}" dir="${@{module}.dir}" haltonerror="false" haltonfailure="false"
+					printsummary="false">
+				<jvmarg line="${test.vm.args}"/>
+				<sysproperty key="java.awt.headless" value="true"/>
+				<classpath refid="@{module}.test.run.classpath"/>
+				<batchtest fork="yes" todir="${@{module}.dir}/target/test-results/xml">
+					<fileset dir="${@{module}.dir}/target/test-classes" includes="${test.includes}">
+						<exclude name="**/Abstract*.class"/>
+					</fileset>
+				</batchtest>
+				<formatter type="brief" usefile="false"/>
+				<formatter type="xml"/>
+			</junit>
+		</sequential>
+	</macrodef>
+
+	<!-- Bundles in the order of build-spring-framework's unit.test.bundles path. -->
+	<path id="core.cp"><path refid="lib.compile.classpath"/></path>
+	<path id="expression.cp">
+		<pathelement location="${root.dir}/org.springframework.core/target/artifacts/org.springframework.core.jar"/>
+		<path refid="lib.compile.classpath"/>
+	</path>
+	<path id="beans.cp"><path refid="expression.cp"/></path>
+	<path id="aop.cp">
+		<pathelement location="${root.dir}/org.springframework.beans/target/artifacts/org.springframework.beans.jar"/>
+		<path refid="expression.cp"/>
+	</path>
+	<path id="context.cp">
+		<pathelement location="${root.dir}/org.springframework.expression/target/artifacts/org.springframework.expression.jar"/>
+		<pathelement location="${root.dir}/org.springframework.aop/target/artifacts/org.springframework.aop.jar"/>
+		<pathelement location="${root.dir}/org.springframework.instrument/target/artifacts/org.springframework.instrument.jar"/>
+		<path refid="aop.cp"/>
+	</path>
+
+	<target name="jar">
+		<bundle-jar module="org.springframework.instrument" classpath.id="lib.compile.classpath"/>
+		<bundle-jar module="org.springframework.core" classpath.id="core.cp"/>
+		<bundle-jar module="org.springframework.expression" classpath.id="expression.cp"/>
+		<bundle-jar module="org.springframework.beans" classpath.id="beans.cp"/>
+		<bundle-jar module="org.springframework.aop" classpath.id="aop.cp"/>
+		<bundle-jar module="org.springframework.context" classpath.id="context.cp"/>
+	</target>
+
+	<target name="test" depends="jar">
+		<bundle-test module="org.springframework.core" classpath.id="core.cp"/>
+		<bundle-test module="org.springframework.expression" classpath.id="expression.cp"/>
+		<bundle-test module="org.springframework.beans" classpath.id="beans.cp"/>
+		<bundle-test module="org.springframework.aop" classpath.id="aop.cp"/>
+		<bundle-test module="org.springframework.context" classpath.id="context.cp"/>
+	</target>
+</project>

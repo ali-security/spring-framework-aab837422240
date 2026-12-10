@@ -1,0 +1,56 @@
+# Maven Central equivalents of the SpringSource EBR (repository.springsource.com, offline)
+# bundles that the module ivy.xml files of core/expression/beans/aop/instrument/context declare.
+# Format: <bucket> <groupId>:<artifactId>:<version>
+#   compile = compile/optional/provided confs   test = test confs   tools = build tooling
+# --- compile (EBR name in comment) ---
+compile commons-logging:commons-logging:1.1.1                     # com.springsource.org.apache.commons.logging 1.1.1
+compile log4j:log4j:1.2.15                                        # com.springsource.org.apache.log4j 1.2.15
+compile org.aspectj:aspectjweaver:1.6.8                           # com.springsource.org.aspectj.weaver 1.6.8.RELEASE
+compile org.springframework:spring-asm:3.0.5.RELEASE              # org.springframework.asm (jarjar repack of ASM 2.2.3, same release)
+compile javax.el:el-api:1.0                                       # com.springsource.javax.el 1.0.0
+compile javax.inject:javax.inject:1                               # com.springsource.javax.inject 1.0.0
+compile cglib:cglib-nodep:2.2                                     # com.springsource.net.sf.cglib 2.2.0
+compile com.jamonapi:jamon:2.4                                    # com.springsource.com.jamonapi 2.4.0
+compile aopalliance:aopalliance:1.0                               # com.springsource.org.aopalliance 1.0.0
+compile commons-pool:commons-pool:1.5.3                           # com.springsource.org.apache.commons.pool 1.5.3
+compile backport-util-concurrent:backport-util-concurrent:3.0     # com.springsource.edu.emory.mathcs.backport 3.0.0
+compile javax.annotation:jsr250-api:1.0                           # com.springsource.javax.annotation 1.0.0
+compile javax.ejb:ejb-api:3.0                                     # com.springsource.javax.ejb 3.0.0
+compile org.apache.geronimo.specs:geronimo-jms_1.1_spec:1.1       # com.springsource.javax.jms 1.1.0
+compile javax.persistence:persistence-api:1.0                     # com.springsource.javax.persistence 1.0.0
+compile javax.validation:validation-api:1.0.0.GA                  # com.springsource.javax.validation 1.0.0.GA
+compile javax.xml.ws:jaxws-api:2.1-1                              # com.springsource.javax.xml.ws 2.1.1
+compile org.beanshell:bsh:2.0b4                                   # com.springsource.bsh 2.0.0.b4
+compile org.codehaus.groovy:groovy-all:1.6.5                      # com.springsource.org.codehaus.groovy 1.6.5
+compile org.hibernate:hibernate-validator:4.1.0.Final             # com.springsource.org.hibernate.validator 4.1.0.GA
+compile joda-time:joda-time:1.6                                   # com.springsource.org.joda.time 1.6.0
+compile org.jruby:jruby-complete:1.4.0                            # com.springsource.org.jruby 1.4.0
+compile javax.inject:javax.inject-tck:1                           # com.springsource.org.atinject.tck 1.0.0
+# --- test ---
+test javax.servlet:servlet-api:2.5                                # com.springsource.javax.servlet 2.5.0
+test junit:junit:4.7                                              # com.springsource.org.junit 4.7.0
+test org.easymock:easymock:2.5.1                                  # com.springsource.org.easymock 2.5.1
+test xmlunit:xmlunit:1.2                                          # com.springsource.org.custommonkey.xmlunit 1.2.0
+test org.codehaus.woodstox:wstx-asl:3.2.7                         # com.springsource.com.ctc.wstx 3.2.7
+test org.apache.geronimo.specs:geronimo-jta_1.1_spec:1.1          # com.springsource.javax.transaction 1.1.0
+test javax.xml:jaxrpc-api:1.1                                     # com.springsource.javax.xml.rpc 1.1.0
+test commons-dbcp:commons-dbcp:1.2.2                              # com.springsource.org.apache.commons.dbcp 1.2.2.osgi
+test org.slf4j:slf4j-api:1.5.6                                    # com.springsource.slf4j.api (hibernate-validator runtime dep)
+test org.slf4j:slf4j-jcl:1.5.6                                    # com.springsource.slf4j.jcl 1.5.6
+# --- tools: ECJ (spring-build build.compiler=JDTCompilerAdapter, ecj 3.3.x) and Bundlor (OSGi manifest) ---
+ecj org.eclipse.jdt.core.compiler:ecj:3.3.1
+bundlor org.eclipse.virgo.bundlor:org.eclipse.virgo.bundlor.ant:1.1.2.RELEASE
+bundlor org.eclipse.virgo.bundlor:org.eclipse.virgo.bundlor:1.1.2.RELEASE
+bundlor org.eclipse.virgo.bundlor:org.eclipse.virgo.bundlor.blint:1.1.2.RELEASE
+bundlor org.eclipse.virgo.util:org.eclipse.virgo.util.common:3.5.0.RELEASE
+bundlor org.eclipse.virgo.util:org.eclipse.virgo.util.math:3.5.0.RELEASE
+bundlor org.eclipse.virgo.util:org.eclipse.virgo.util.osgi:3.5.0.RELEASE
+bundlor org.eclipse.virgo.util:org.eclipse.virgo.util.osgi.manifest:3.5.0.RELEASE
+bundlor org.eclipse.virgo.util:org.eclipse.virgo.util.parser.manifest:3.5.0.RELEASE
+bundlor org.osgi:org.osgi.core:4.3.0
+bundlor org.osgi:org.osgi.compendium:4.1.0
+bundlor asm:asm:3.1
+bundlor asm:asm-tree:3.1
+bundlor asm:asm-commons:3.1
+bundlor org.slf4j:slf4j-api:1.6.1
+bundlor org.slf4j:slf4j-nop:1.6.1

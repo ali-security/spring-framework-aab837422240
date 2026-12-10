@@ -1,0 +1,92 @@
+# Sealed build of Spring Framework 3.0.5 (org.springframework.context bundle).
+# Upstream has no GitHub Actions CI: releases were built by Bamboo with Ant 1.7.1 + JDK 6 through
+# the spring-build svn external (build-spring-framework/build.xml, `ant jar package` / `ant test`).
+# .github/seal/build.xml replays spring-build's compile/bundlor/jar/test steps for the bundles
+# spring-context is built from, with the dead SpringSource EBR Ivy repository replaced by the
+# Maven Central jars listed in .github/seal/deps.txt.
+name: seal-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      test-filter:
+        description: "Space-separated test class simple names to run (empty = full suite)"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SEAL_TOOLS: ${{ github.workspace }}/../seal-tools
+      SEAL_LIB: ${{ github.workspace }}/../seal-tools/lib
+      ANT_OPTS: "-Xmx1024m -XX:MaxPermSize=512m"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JDK 6, Ant 1.7.1 and dependency jars
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../seal-tools
+          key: seal-spring-3.0.5-tools-v1-${{ hashFiles('.github/seal/deps.txt') }}
+
+      - name: Install JDK 6 (Zulu 6u119), Ant 1.7.1 and dependency jars
+        run: |
+          set -euo pipefail
+          mkdir -p "$SEAL_TOOLS"
+          cd "$SEAL_TOOLS"
+          if [ ! -x zulu6/bin/java ]; then
+            curl -fsSL --retry 3 https://cdn.azul.com/zulu/bin/zulu6.22.0.3-jdk6.0.119-linux_x64.tar.gz | tar xz
+            mv zulu6.22.0.3-jdk6.0.119-linux_x64 zulu6
+          fi
+          if [ ! -x ant/bin/ant ]; then
+            curl -fsSL --retry 3 https://archive.apache.org/dist/ant/binaries/apache-ant-1.7.1-bin.tar.gz | tar xz
+            mv apache-ant-1.7.1 ant
+          fi
+          bash "$GITHUB_WORKSPACE/.github/seal/fetch-deps.sh" "$SEAL_LIB"
+          echo "JAVA_HOME=$SEAL_TOOLS/zulu6" >> "$GITHUB_ENV"
+          echo "ANT_HOME=$SEAL_TOOLS/ant" >> "$GITHUB_ENV"
+          echo "$SEAL_TOOLS/zulu6/bin" >> "$GITHUB_PATH"
+          echo "$SEAL_TOOLS/ant/bin" >> "$GITHUB_PATH"
+
+      - name: Build bundles (ant jar)
+        run: |
+          set -euo pipefail
+          java -version
+          ant -version
+          ant -lib "$SEAL_LIB/ecj" -lib "$SEAL_LIB/test/junit-4.7.jar" -f .github/seal/build.xml jar
+
+      - name: Test core, expression, beans, aop, context (ant test)
+        env:
+          TEST_FILTER: ${{ inputs.test-filter }}
+        run: |
+          set -euo pipefail
+          includes="**/*Test.class,**/*Tests.class"
+          if [ -n "${TEST_FILTER}" ]; then
+            includes=$(for t in ${TEST_FILTER}; do printf '**/%s.class,' "$t"; done)
+            includes="${includes%,}"
+          fi
+          echo "test includes: $includes"
+          ant -lib "$SEAL_LIB/ecj" -lib "$SEAL_LIB/test/junit-4.7.jar" -f .github/seal/build.xml \
+            -Dtest.includes="$includes" test
+
+      - name: Test report
+        run: |
+          python3 -I .github/seal/test-report.py "$GITHUB_WORKSPACE" \
+            org.springframework.core org.springframework.expression org.springframework.beans \
+            org.springframework.aop org.springframework.context
+
+      - name: Stage release jar
+        run: |
+          set -euo pipefail
+          mkdir -p seal-out
+          cp org.springframework.context/target/artifacts/org.springframework.context.jar \
+            seal-out/spring-context-3.0.5.RELEASE.jar
+          unzip -l seal-out/spring-context-3.0.5.RELEASE.jar | tail -1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spring-context
+          path: seal-out/spring-context-3.0.5.RELEASE.jar
+          if-no-files-found: error
