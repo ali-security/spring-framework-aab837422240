@@ -552,15 +552,60 @@ public class DataBinderTests extends TestCase {
 		assertEquals("spouse.name", disallowedFields[0]);
 	}
 
-	public void testSetDisallowedFieldsStoresCanonicalLowercasePatterns() {
+	public void testSetDisallowedFieldsStoresCanonicalPatterns() {
 		DataBinder binder = new DataBinder(new TestBean());
 		binder.setDisallowedFields(new String[] {"Age", "SomeMap['KEY3']", "SPOUSE.*"});
 
 		String[] disallowedFields = binder.getDisallowedFields();
 		assertEquals(3, disallowedFields.length);
-		assertEquals("age", disallowedFields[0]);
-		assertEquals("somemap[key3]", disallowedFields[1]);
-		assertEquals("spouse.*", disallowedFields[2]);
+		assertEquals("Age", disallowedFields[0]);
+		assertEquals("SomeMap[KEY3]", disallowedFields[1]);
+		assertEquals("SPOUSE.*", disallowedFields[2]);
+	}
+
+	// CVE-2025-22233
+	public void testDisallowedFieldPatternMatchesIgnoreCase() {
+		DataBinder binder = new DataBinder(new TestBean());
+		binder.setDisallowedFields(new String[] {"spouse.*"});
+
+		assertFalse("SPOUSE.NAME must be disallowed", binder.isAllowed("SPOUSE.NAME"));
+		assertFalse("Spouse.Name must be disallowed", binder.isAllowed("Spouse.Name"));
+		assertFalse("spouse.name must be disallowed", binder.isAllowed("spouse.name"));
+	}
+
+	// CVE-2025-22233
+	public void testGetDisallowedFieldsPreservesOriginalCase() {
+		DataBinder binder = new DataBinder(new TestBean());
+		binder.setDisallowedFields(new String[] {"Name", "SPOUSE.*"});
+
+		String[] fields = binder.getDisallowedFields();
+		assertEquals("Name", fields[0]);
+		assertEquals("SPOUSE.*", fields[1]);
+	}
+
+	// CVE-2025-22233
+	public void testBindingWithDisallowedFieldsIsCaseInsensitiveInTurkishLocale() throws Exception {
+		Locale original = Locale.getDefault();
+		Locale.setDefault(new Locale("tr", "TR"));
+		try {
+			TestBean rod = new TestBean();
+			DataBinder binder = new DataBinder(rod);
+			binder.setDisallowedFields(new String[] {"JEDI"});
+			MutablePropertyValues pvs = new MutablePropertyValues();
+			pvs.add("name", "Rod");
+			pvs.add("jedi", "true");
+
+			binder.bind(pvs);
+			binder.close();
+			assertEquals("changed name correctly", "Rod", rod.getName());
+			assertFalse("did not change jedi", rod.isJedi());
+			String[] disallowedFields = binder.getBindingResult().getSuppressedFields();
+			assertEquals(1, disallowedFields.length);
+			assertEquals("jedi", disallowedFields[0]);
+		}
+		finally {
+			Locale.setDefault(original);
+		}
 	}
 
 	public void testBindingWithAllowedAndDisallowedFields() throws Exception {

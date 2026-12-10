@@ -386,12 +386,12 @@ public class DataBinder implements PropertyEditorRegistry, TypeConverter {
 	 * modifications by malicious users when binding HTTP request parameters.
 	 * <p>Supports "xxx*", "*xxx", "*xxx*" and "xxx*yyy" matches (with an
 	 * arbitrary number of pattern parts), as well as direct equality.
-	 * <p>The default implementation of this method stores disallowed field patterns
-	 * in {@linkplain PropertyAccessorUtils#canonicalPropertyName(String) canonical}
-	 * form. The default implementation also transforms disallowed field patterns
-	 * to {@linkplain String#toLowerCase() lowercase} to support case-insensitive
-	 * pattern matching in {@link #isAllowed}. Subclasses which override this method
-	 * must therefore take both of these transformations into account.
+	 * <p>The default implementation of this method stores disallowed field
+	 * patterns in
+	 * {@linkplain PropertyAccessorUtils#canonicalPropertyName(String) canonical}
+	 * form and relies on case-insensitive pattern matching in
+	 * {@link #isAllowed}. Subclasses which override this method must therefore
+	 * take this transformation into account.
 	 * <p>More sophisticated matching can be implemented by overriding the
 	 * {@link #isAllowed} method.
 	 * <p>Alternatively, specify a list of <i>allowed</i> field patterns.
@@ -407,7 +407,7 @@ public class DataBinder implements PropertyEditorRegistry, TypeConverter {
 		else {
 			String[] fieldPatterns = new String[disallowedFields.length];
 			for (int i = 0; i < fieldPatterns.length; i++) {
-				fieldPatterns[i] = PropertyAccessorUtils.canonicalPropertyName(disallowedFields[i]).toLowerCase();
+				fieldPatterns[i] = PropertyAccessorUtils.canonicalPropertyName(disallowedFields[i]);
 			}
 			this.disallowedFields = fieldPatterns;
 		}
@@ -632,7 +632,63 @@ public class DataBinder implements PropertyEditorRegistry, TypeConverter {
 		String[] allowed = getAllowedFields();
 		String[] disallowed = getDisallowedFields();
 		return ((ObjectUtils.isEmpty(allowed) || PatternMatchUtils.simpleMatch(allowed, field)) &&
-				(ObjectUtils.isEmpty(disallowed) || !PatternMatchUtils.simpleMatch(disallowed, field.toLowerCase())));
+				(ObjectUtils.isEmpty(disallowed) || !simpleMatchIgnoreCase(disallowed, field)));
+	}
+
+	private static boolean simpleMatchIgnoreCase(String[] patterns, String str) {
+		if (patterns != null) {
+			for (String pattern : patterns) {
+				if (simpleMatchIgnoreCase(pattern, str)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static boolean simpleMatchIgnoreCase(String pattern, String str) {
+		if (pattern == null || str == null) {
+			return false;
+		}
+		int firstIndex = pattern.indexOf('*');
+		if (firstIndex == -1) {
+			return pattern.equalsIgnoreCase(str);
+		}
+		if (firstIndex == 0) {
+			if (pattern.length() == 1) {
+				return true;
+			}
+			int nextIndex = pattern.indexOf('*', firstIndex + 1);
+			if (nextIndex == -1) {
+				return str.regionMatches(true, str.length() - (pattern.length() - 1),
+						pattern, 1, pattern.length() - 1);
+			}
+			String part = pattern.substring(1, nextIndex);
+			if (part.length() == 0) {
+				return simpleMatchIgnoreCase(pattern.substring(nextIndex), str);
+			}
+			int partIndex = indexOfIgnoreCase(str, part, 0);
+			while (partIndex != -1) {
+				if (simpleMatchIgnoreCase(pattern.substring(nextIndex),
+						str.substring(partIndex + part.length()))) {
+					return true;
+				}
+				partIndex = indexOfIgnoreCase(str, part, partIndex + 1);
+			}
+			return false;
+		}
+		return (str.length() >= firstIndex &&
+				str.regionMatches(true, 0, pattern, 0, firstIndex) &&
+				simpleMatchIgnoreCase(pattern.substring(firstIndex), str.substring(firstIndex)));
+	}
+
+	private static int indexOfIgnoreCase(String str, String searchStr, int startPos) {
+		for (int i = startPos; i <= str.length() - searchStr.length(); i++) {
+			if (str.regionMatches(true, i, searchStr, 0, searchStr.length())) {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	/**
